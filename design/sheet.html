@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readout: contact sheet</title>
+<style>
+  body { margin: 0; background: #bdbdb9; display: flex; gap: 10px; padding: 8px; font: 12px -apple-system, sans-serif; }
+  figure { margin: 0; }
+  figcaption { height: 16px; color: #333; }
+  iframe { width: 393px; height: 852px; border: 0; border-radius: 28px; display: block; }
+</style>
+</head>
+<body>
+<script>
+// Side-by-side phones for checking a screen across palettes or scroll positions.
+// ?cols=palette:tab:scroll,palette:tab:scroll
+const cols = (new URLSearchParams(location.search).get('cols') || 'graphite:today:0,field:today:0,night:today:0').split(',');
+for (const c of cols) {
+  const [palette, tab, scroll] = c.split(':');
+  const fig = document.createElement('figure');
+  fig.innerHTML = `<figcaption>${palette} / ${tab} / ${scroll || 0}</figcaption>`;
+  const f = document.createElement('iframe');
+  f.src = `../?palette=${palette}&tab=${tab}`;
+  f.addEventListener('load', () => {
+    let tries = 0;
+    const t = setInterval(() => {
+      const el = f.contentDocument.querySelector('#scroll');
+      if (f.contentDocument.querySelector('.screen.on') || ++tries > 60) { clearInterval(t); if (el) el.scrollTop = Number(scroll || 0); }
+    }, 200);
+  });
+  fig.append(f);
+  document.body.append(fig);
+}
+</script>
+</body>
+</html>

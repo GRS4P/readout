@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Readout: three directions</title>
+<style>
+  :root { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #2b2c2e; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #dcdcd9; padding: 28px; }
+  h1 { font-size: 22px; font-weight: 400; }
+  .lede { margin-top: 6px; max-width: 760px; font-size: 14px; line-height: 20px; color: #5f6063; }
+  .row { margin-top: 24px; display: grid; grid-template-columns: repeat(3, 300px); gap: 24px; }
+  figure { display: grid; gap: 12px; }
+  .plate { height: 300px; border-radius: 34px; position: relative; overflow: hidden; }
+  figcaption b { display: block; font-size: 15px; font-weight: 500; }
+  figcaption span { display: block; margin-top: 4px; font-size: 13px; line-height: 18px; color: #5f6063; }
+  figcaption em { display: block; margin-top: 6px; font-style: normal; font-size: 13px; line-height: 18px; color: #2b2c2e; }
+
+  /* A */
+  .a { color: #fff; text-align: center; background:
+    radial-gradient(95% 46% at 50% 108%, #d1d9e6 0%, #d1d9e600 72%),
+    radial-gradient(70% 55% at 24% 26%, #f3a94a 0%, #f3a94a00 72%),
+    radial-gradient(78% 62% at 78% 48%, #e26a2a 0%, #e26a2a00 70%),
+    linear-gradient(180deg, #ee8a3a 0%, #ec8648 66%, #d1d9e6 100%); }
+  .a .lab { position: absolute; top: 34px; left: 0; right: 0; font-size: 14px; }
+  .a .num { position: absolute; top: 88px; left: 0; right: 0; }
+  .a .num svg { height: 40px; }
+  .a .sub { position: absolute; top: 146px; left: 0; right: 0; font-size: 13px; }
+  .a .rule { position: absolute; left: 22px; right: 22px; bottom: 30px; }
+
+  /* B */
+  .b { background: #fbfbf9; padding: 26px 22px; }
+  .b .lab { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #77787b; }
+  .b .num { margin-top: 6px; font-size: 76px; line-height: 76px; font-weight: 500; letter-spacing: -.04em; }
+  .b .num small { font-size: 18px; font-weight: 400; letter-spacing: 0; margin-left: 4px; }
+  .b .sub { margin-top: 4px; font-size: 13px; color: #5f6063; }
+  .b svg { position: absolute; left: 22px; right: 22px; bottom: 22px; width: 256px; }
+
+  /* C */
+  .c { background: #17181a; color: #fff; display: grid; place-items: center; }
+  .c svg.dial { width: 250px; height: 250px; }
+  .c .mid { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; }
+  .c .mid svg { height: 34px; }
+  .c .mid span { font-size: 12px; color: #a9aaad; }
+</style>
+</head>
+<body>
+<h1>One concept, three directions</h1>
+<p class="lede">Concept: the reading. Each screen is one measuring instrument with three parts: a field that shows state before you read anything, a readout, and a scale drawn from your own range with a needle at today. School: Ulm functionalism (Braun instrument faces under Rams and Lubs). All three studies below show the same reading from the same data.</p>
+
+<div class="row">
+  <figure>
+    <div class="plate a"><p class="lab">Overnight HRV</p><div class="num" id="a-num"></div><p class="sub" id="a-sub"></p><div class="rule" id="a-rule"></div></div>
+    <figcaption><b>A. Thermal plate</b><span>State is a colour field, value is a dot-matrix readout, context is a ruler over your own 30 nights.</span><em>Chosen. State is legible at arm's length, the single colour area carries meaning, and it is the language of the reference screens.</em></figcaption>
+  </figure>
+  <figure>
+    <div class="plate b"><p class="lab">Overnight HRV</p><p class="num" id="b-num"></p><p class="sub" id="b-sub"></p><svg id="b-chart" viewBox="0 0 256 96"></svg></div>
+    <figcaption><b>B. Chart recorder</b><span>Paper ground, hairline grid, a strip-chart trace of recent nights, one signal colour.</span><em>Rejected as the lead: the strongest hierarchy of the three, but state needs reading, and it departs from the reference. Its rule survives: every mark in a card is a real data point.</em></figcaption>
+  </figure>
+  <figure>
+    <div class="plate c"><svg class="dial" id="c-dial" viewBox="-125 -125 250 250"></svg><div class="mid"><div id="c-num"></div><span id="c-sub"></span></div></div>
+    <figcaption><b>C. Dial</b><span>Dark instrument face, radial scale, needle arc around the readout.</span><em>Rejected: the ring gauge is the default wearable image, the arc wastes width on a phone, and a radial scale is harder to compare against "usual" than a straight one.</em></figcaption>
+  </figure>
+</div>
+
+<script type="module">
+import { matrix } from '../matrix.js';
+const data = await (await fetch('../api/summary')).json();
+const hero = data.tabs.today.hero.find((h) => /HRV/.test(h.label)) ?? data.tabs.today.hero[0];
+const card = data.tabs.today.cards.find((c) => /HRV/.test(c.caption)) ?? data.tabs.today.cards[1];
+const { scale } = hero;
+const series = (card.glyph.values ?? []).filter((v) => typeof v === 'number');
+
+// A
+document.querySelector('#a-num').innerHTML = matrix(hero.readout);
+document.querySelector('#a-sub').textContent = hero.sub;
+{
+  const W = 256, n = Math.round((scale.max - scale.min) / scale.step);
+  const x = (v) => ((v - scale.min) / (scale.max - scale.min)) * W;
+  let t = '';
+  for (let i = 0; i <= n; i++) { const M = i % 5 === 0; t += `<rect x="${(i / n) * W - .6}" y="${M ? 12 : 22}" width="1.2" height="${M ? 24 : 14}" fill="#fff" opacity="${M ? .85 : .5}"/>`; }
+  t += `<circle cx="${x(scale.usual)}" cy="5" r="2.2" fill="#fff"/><rect x="${x(scale.value) - 1.4}" y="-4" width="2.8" height="42" rx="1.4" fill="#fff"/>`;
+  document.querySelector('#a-rule').innerHTML = `<svg viewBox="0 -6 ${W} 44" style="width:100%;overflow:visible">${t}</svg>`;
+}
+
+// B
+document.querySelector('#b-num').innerHTML = `${hero.readout}<small>ms</small>`;
+document.querySelector('#b-sub').textContent = hero.sub;
+{
+  const lo = Math.min(...series, scale.usual) - 4, hi = Math.max(...series, scale.usual) + 4;
+  const x = (i) => 4 + (i / (series.length - 1)) * 248, y = (v) => 84 - ((v - lo) / (hi - lo)) * 76;
+  let g = '';
+  for (let i = 0; i <= 4; i++) g += `<line x1="0" x2="256" y1="${8 + i * 19}" y2="${8 + i * 19}" stroke="#e3e3e0" stroke-width="1"/>`;
+  for (let i = 0; i < series.length; i++) g += `<line x1="${x(i)}" x2="${x(i)}" y1="88" y2="94" stroke="#b9b9b6" stroke-width="1"/>`;
+  g += `<line x1="0" x2="256" y1="${y(scale.usual)}" y2="${y(scale.usual)}" stroke="#2b2c2e" stroke-width="1" stroke-dasharray="2 3"/>`;
+  g += `<polyline fill="none" stroke="#2b2c2e" stroke-width="1.4" points="${series.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>`;
+  g += `<circle cx="${x(series.length - 1)}" cy="${y(series.at(-1))}" r="4.5" fill="#f08a2c"/>`;
+  document.querySelector('#b-chart').innerHTML = g;
+}
+
+// C
+document.querySelector('#c-num').innerHTML = matrix(hero.readout);
+document.querySelector('#c-sub').textContent = hero.sub;
+{
+  const n = Math.round((scale.max - scale.min) / scale.step), A0 = -220, SPAN = 260;
+  const pt = (deg, r) => [Math.cos((deg * Math.PI) / 180) * r, Math.sin((deg * Math.PI) / 180) * r];
+  const ang = (v) => A0 + ((v - scale.min) / (scale.max - scale.min)) * SPAN;
+  let d = '';
+  for (let i = 0; i <= n; i++) { const M = i % 5 === 0; const a = A0 + (i / n) * SPAN; const [x1, y1] = pt(a, 118), [x2, y2] = pt(a, M ? 100 : 108); d += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width="1.2" opacity="${M ? .8 : .35}"/>`; }
+  const [nx1, ny1] = pt(ang(scale.value), 122), [nx2, ny2] = pt(ang(scale.value), 90);
+  const [ux, uy] = pt(ang(scale.usual), 92);
+  d += `<line x1="${nx1}" y1="${ny1}" x2="${nx2}" y2="${ny2}" stroke="#f08a2c" stroke-width="3" stroke-linecap="round"/><circle cx="${ux}" cy="${uy}" r="2.4" fill="#fff"/>`;
+  document.querySelector('#c-dial').innerHTML = d;
+}
+</script>
+</body>
+</html>
