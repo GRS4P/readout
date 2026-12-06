@@ -1,0 +1,13 @@
+# Credentials: Oura tokens and client secrets never go in the repository.
+oura/
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+node_modules/
+
+# Local tooling
+.claude/
+.DS_Store

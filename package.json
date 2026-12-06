@@ -1,0 +1,16 @@
+{
+  "name": "readout",
+  "version": "1.0.0",
+  "description": "A personal Oura Ring dashboard: every score, contributor and trend the Oura API shares, read as one instrument per screen.",
+  "private": true,
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/GRS4P/readout.git" },
+  "homepage": "https://grs4p.github.io/readout/",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "demo": "node scripts/build-demo.mjs",
+    "mac": "mac/build.sh --install"
+  }
+}
