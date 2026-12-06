@@ -7,6 +7,10 @@ A personal dashboard for the Oura Ring. It reads your own data through the Oura 
 It runs on your own computer. Your Oura token never leaves it.
 
 <p>
+  <img src="docs/demo.gif" width="300" alt="Screen recording: scrubbing the 30-night scale changes the readiness score and colour, then a tour of the five screens and three palettes">
+</p>
+
+<p>
   <img src="docs/screenshots/today.png" width="19%" alt="Today screen: readiness 71, rest mode on">
   <img src="docs/screenshots/readiness.png" width="19%" alt="Readiness screen with contributors">
   <img src="docs/screenshots/sleep.png" width="19%" alt="Sleep screen with hypnogram">
@@ -14,7 +18,7 @@ It runs on your own computer. Your Oura token never leaves it.
   <img src="docs/screenshots/health.png" width="19%" alt="Health screen with blood oxygen and resilience">
 </p>
 
-The screenshots and the demo use the built-in sample: an invented wearer, labelled as sample data on every screen.
+The recording, the screenshots and the demo use the built-in sample: an invented wearer, labelled as sample data on every screen.
 
 ## What it does
 
