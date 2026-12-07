@@ -5,6 +5,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import net from 'node:net';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createOura, AuthError } from './lib/oura.mjs';
 import { buildSummary } from './lib/summary.mjs';
@@ -27,6 +29,16 @@ function localToday() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// A page on another site can point its own domain at 127.0.0.1 and read this server through it.
+// Only answer to names that cannot be rebound: localhost, an IP address, and on a shared bind this machine's own name.
+const LOOPBACK = ['127.0.0.1', '::1', 'localhost'].includes(HOST);
+function hostAllowed(header) {
+  let name;
+  try { name = new URL(`http://${header}`).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch { return false; }
+  if (name === 'localhost' || net.isIP(name)) return true;
+  return !LOOPBACK && (name.endsWith('.local') || name === os.hostname().toLowerCase() || name === HOST.toLowerCase());
+}
+
 let cache = null; // { key, at, body }
 async function summary(fresh) {
   const today = localToday();
@@ -42,6 +54,9 @@ async function summary(fresh) {
   } else {
     const raw = await oura.pull({ today });
     if (raw.authError && !raw.daily_readiness && !raw.daily_sleep) throw new AuthError(raw.authError);
+    // Nothing came back at all: that is an outage, not a ring with no nights. Report it and do not cache it.
+    const failed = Object.values(raw.errors);
+    if (failed.length && !raw.daily_readiness && !raw.daily_sleep && !raw.sleep) throw new Error(`Oura did not answer: ${failed[0]}.`);
     body = buildSummary(raw, { today, mode, fetchedAt });
   }
   body.meta.connect = { canConnect: st.canConnect, source: st.source };
@@ -56,8 +71,9 @@ function send(res, status, body, type = 'application/json') {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
+  if (!hostAllowed(req.headers.host ?? 'localhost')) return send(res, 403, 'Forbidden host', 'text/plain');
   try {
+    const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/api/summary') {
       return send(res, 200, await summary(url.searchParams.has('fresh')));
     }
@@ -69,13 +85,19 @@ const server = http.createServer(async (req, res) => {
       if (url.searchParams.get('error')) return send(res, 400, `Oura declined: ${url.searchParams.get('error')}`, 'text/plain');
       await oura.finishAuthorize({ code: url.searchParams.get('code'), state: url.searchParams.get('state') });
       cache = null;
+      // In the Mac app the sign-in ran in the browser, so there is no page here to go back to.
+      if (process.env.READOUT_SHELL) return send(res, 200, 'Connected. Go back to Readout and press Cmd R.', 'text/plain');
       res.writeHead(302, { Location: '/' });
       return res.end();
     }
 
-    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
-    const base = rel.startsWith('design/') ? ROOT : PUBLIC;
-    const file = path.normalize(path.join(base, rel));
+    let rel;
+    try { rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1)); } catch { return send(res, 400, 'Bad request', 'text/plain'); }
+    if (rel.includes('\0')) return send(res, 400, 'Bad request', 'text/plain');
+    // Each route is confined to its own folder, checked after decoding, so an encoded ../ cannot climb out.
+    const design = rel.startsWith('design/');
+    const base = design ? path.join(ROOT, 'design') : PUBLIC;
+    const file = path.normalize(path.join(base, design ? rel.slice(7) : rel));
     if (!file.startsWith(base + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, 'Not found', 'text/plain');
     return send(res, 200, fs.readFileSync(file), TYPES[path.extname(file)] ?? 'application/octet-stream');
   } catch (err) {

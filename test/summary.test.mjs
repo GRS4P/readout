@@ -99,6 +99,29 @@ test('null cardio age and missing VO2 max become one explained note, not empty t
 test('every half-width caption fits one line', () => {
   const s = build(sampleRaw(TODAY));
   for (const tab of Object.values(s.tabs)) for (const c of tab.cards) if (!c.span) assert.ok(c.caption.length <= 22, c.caption);
+
+  // Wordings the sample never produces: a long workout name, a bedtime window, a three-digit age.
+  const raw = sampleRaw(TODAY);
+  raw.workout.at(-1).activity = 'strength_training';
+  raw.workout.at(-1).day = '2026-12-03';
+  raw.sleep_time.at(-1).optimal_bedtime = { day_tz: 3600, start_offset: -5400, end_offset: -1800 };
+  raw.personal_info.age = 101;
+  const long = build(raw);
+  for (const tab of Object.values(long.tabs)) for (const c of tab.cards) if (!c.span) assert.ok(c.caption.length <= 22, c.caption);
+  assert.ok(long.tabs.sleep.cards.some((c) => c.caption === 'Bedtime from 22:30'));
+});
+
+test('a scrubbed night is compared with the usual of the nights before it', () => {
+  const s = build(sampleRaw(TODAY));
+  const hist = s.tabs.ready.hero[0].history;
+  assert.equal(hist.length, 30);
+  // Sixteenth night of wear: its usual is the median of the fifteen before it, not of the nights that followed.
+  const raw = sampleRaw(TODAY);
+  const scores = raw.daily_readiness.map((d) => d.score);
+  const j = scores.length - 30;
+  const prior = scores.slice(0, j).sort((a, b) => a - b);
+  const med = prior.length % 2 ? prior[prior.length >> 1] : (prior[prior.length / 2 - 1] + prior[prior.length / 2]) / 2;
+  assert.match(hist[0].sub, new RegExp(`your usual ${Math.round(med)}$`));
 });
 
 test('scales stay inside physical limits and contain the reading', () => {

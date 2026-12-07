@@ -46,7 +46,7 @@ Details that matter:
 - **Server:** Node, standard library only. One file, [server.mjs](server.mjs), plus [lib/](lib). No dependencies, no build step.
 - **Client:** plain HTML, CSS and JavaScript modules in [public/](public). Every chart is hand-drawn SVG. No framework.
 - **Mac app:** a small Swift shell ([mac/main.swift](mac/main.swift), AppKit and WebKit) that starts the server and shows it in a native window.
-- **Tests:** Node's built-in test runner, 19 tests over the code that turns Oura data into what the screens show.
+- **Tests:** Node's built-in test runner, 21 tests over the code that turns Oura data into what the screens show and the server's own guards.
 - **Demo:** the same summary code running in the browser on sample data, built and deployed to GitHub Pages by a GitHub Actions workflow.
 
 The server pulls from Oura and computes one summary. The client only draws it. That split keeps the token on the server and makes the whole interpretation layer testable without a browser.
@@ -101,6 +101,14 @@ Builds `dist/Readout.app` and copies it to Applications. It needs the Xcode Comm
 
 The app starts its own copy of the server on 127.0.0.1, port 8766, and stops it when the window closes, including after a force quit. Cmd R reads the ring again. It reads credentials from `~/Library/Application Support/Readout/oura/` and logs to `~/Library/Logs/Readout/server.log`. Nothing secret is inside the bundle. It is signed for the Mac that built it and is not notarised.
 
+To connect your ring from the Mac app:
+
+1. Add `http://localhost:8766/callback` as a second redirect URI on your Oura application.
+2. Save the client ID and client secret as two plain files named `client_id` and `client_secret` in `~/Library/Application Support/Readout/oura/`.
+3. Open Readout, choose the sample data notice, then Connect Oura. The sign-in opens in your browser. When it says it is connected, go back to Readout and press Cmd R.
+
+If port 8766 is taken the app moves to the next free port, and sign-in will not match the redirect URI until 8766 is free again.
+
 ### On a phone
 
 ```bash
@@ -127,7 +135,7 @@ One batched pull per load, cached for five minutes, 90 days back, across 20 Oura
 
 Rules worth knowing:
 
-- "Usual" is your own median over up to 30 earlier readings. Under three readings the app says it is still learning.
+- "Usual" is your own median over up to 30 earlier readings. Under three readings the app says it is still learning. A night read back on the scale is compared with the readings before that night.
 - The main night is the longest `long_sleep`. Short sleeps count toward the total only at 15 minutes and 50% efficiency or better.
 - The readiness cause is the lowest contributor under 80. If that is last night's sleep, it is traced on to the lowest sleep contributor and its raw value.
 - Today's activity is partial and labelled "so far".
@@ -174,7 +182,7 @@ The first cards were white and navy with an orange mark. Three replacements were
 ## Privacy
 
 - The Oura token is read by the server only. The browser receives the computed summary and nothing else.
-- The server binds to 127.0.0.1 unless you set `HOST`.
+- The server binds to 127.0.0.1 unless you set `HOST`, and answers only to `localhost` or an IP address, so another site cannot read it through your browser. With `HOST` set it also answers to this computer's own name.
 - Nothing is sent anywhere except Oura's API.
 - The sample data is invented. The demo makes no network requests beyond loading its own files.
 
